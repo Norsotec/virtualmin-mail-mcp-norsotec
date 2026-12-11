@@ -6,6 +6,9 @@ ProxyPreserveHost On
 ProxyRequests Off
 ProxyTimeout 300
 # Only the connector paths are proxied; everything else stays with Apache.
+# Note for Virtualmin: its vhosts contain "ProxyPass /.well-known !" (for Let's
+# Encrypt). ProxyPass uses the first match, so the two /.well-known lines below
+# must be placed ABOVE that line, or OAuth discovery returns 404.
 ProxyPass        /mcp      http://127.0.0.1:8765/mcp flushpackets=on
 ProxyPassReverse /mcp      http://127.0.0.1:8765/mcp
 ProxyPass        /.well-known/oauth-authorization-server http://127.0.0.1:8765/.well-known/oauth-authorization-server

@@ -6,6 +6,16 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- Webmin module: the mailbox drop-down was empty because Virtualmin only fills
+  in email addresses when virtual users are loaded.
+- Installer: the final hint printed a comment line instead of the connector URL.
+
+### Documentation
+- Apache example: on Virtualmin the OAuth discovery lines must come before
+  Virtualmin's `ProxyPass /.well-known !`, otherwise discovery returns 404.
+- Apache example no longer needs `mod_headers`.
+
 ## [0.1.0] - 2026-12-11
 
 First public version.

@@ -121,6 +121,6 @@ Next steps:
  2. Add the proxy directives from packaging/apache-proxy.conf.example to its SSL
     virtual host, run 'apachectl configtest' and reload Apache.
  3. Webmin -> Servers -> Mail MCP: enable a mailbox, save the credentials.
- 4. In Claude: Settings -> Connectors -> Add custom connector -> $(grep -m1 public_url "$ETC/config.toml" | cut -d'"' -f2)/mcp
+ 4. In Claude: Settings -> Connectors -> Add custom connector -> $(grep -m1 '^public_url' "$ETC/config.toml" | cut -d'"' -f2)/mcp
 Backups of changed files (if any): $BACKUP
 EOF

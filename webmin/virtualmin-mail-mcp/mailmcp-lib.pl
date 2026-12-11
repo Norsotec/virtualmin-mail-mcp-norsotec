@@ -35,7 +35,9 @@ return @rv if (!&foreign_installed("virtual-server"));
 &foreign_require("virtual-server");
 foreach my $d (sort { $a->{'dom'} cmp $b->{'dom'} } &virtual_server::list_domains()) {
 	next if (!$d->{'mail'});
-	foreach my $u (&virtual_server::list_domain_users($d, 0, 1, 1, 1)) {
+	# Arguments: domain, skip-unix, no-virtusers, no-quotas, no-dbs.
+	# Virtusers must be loaded, they are what fills in {'email'}.
+	foreach my $u (&virtual_server::list_domain_users($d, 0, 0, 1, 1)) {
 		next if (!$u->{'email'});
 		push(@rv, { 'user' => $u->{'user'}, 'email' => $u->{'email'},
 			    'dom' => $d->{'dom'} });
