@@ -19,8 +19,8 @@ jobs:
       run:
         working-directory: service
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
       - run: pip install -e ".[test]" ruff
@@ -31,7 +31,7 @@ jobs:
     name: Shell and Perl syntax
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: shellcheck
         run: shellcheck install.sh uninstall.sh
       - name: Perl syntax of the Webmin CGIs

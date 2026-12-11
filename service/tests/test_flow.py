@@ -33,6 +33,8 @@ def env(tmp_path, monkeypatch):
     def fake_open(c, login):
         yield FakeBox()
     monkeypatch.setattr(server, "open_mailbox", fake_open)
+    # The test mailbox "alice" is not a real system user on the test machine.
+    monkeypatch.setattr(admin, "_system_user_exists", lambda login: True)
     cfg_path = tmp_path / "c.toml"
     cfg_path.write_text(f'[server]\npublic_url="http://localhost"\n[paths]\ndb="{cfg.db_path.replace(chr(92), "/")}"\naudit_log="{cfg.audit_log.replace(chr(92), "/")}"\n')
     monkeypatch.setenv("VMMCP_ALLOW_HTTP", "1")
