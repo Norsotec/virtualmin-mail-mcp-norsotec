@@ -5,7 +5,6 @@
 ProxyPreserveHost On
 ProxyRequests Off
 ProxyTimeout 300
-RequestHeader set X-Forwarded-Proto "https"
 # Only the connector paths are proxied; everything else stays with Apache.
 ProxyPass        /mcp      http://127.0.0.1:8765/mcp flushpackets=on
 ProxyPassReverse /mcp      http://127.0.0.1:8765/mcp
