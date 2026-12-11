@@ -40,17 +40,27 @@ together: [docs/architecture.md](docs/architecture.md).
 
 ## Requirements
 
-- Virtualmin/Webmin on Debian or Ubuntu, Dovecot 2.3, Postfix
-- Python 3.11+ with `python3-venv`
-- A host name for the connector (e.g. `mcp.example.com`) with a TLS certificate
+- Virtualmin/Webmin on Debian or Ubuntu (tested on Ubuntu 24.04), Dovecot 2.3, Postfix
+- Python 3.11+ with `python3-venv` (the installer can add it with `--install-deps`)
+- A host name for the connector, e.g. `mcp.example.com`, pointing to the server
 - Apache with `mod_proxy` and `mod_proxy_http` (default in Virtualmin)
+- Root access, and about ten minutes
 
 ## Install
+
+### 1. DNS
+
+Create an `A` (and optionally `AAAA`) record for the connector host, e.g.
+`mcp.example.com`, pointing to your Virtualmin server. If you use Cloudflare,
+leave the proxy off (grey cloud) so Let's Encrypt and long-running MCP
+requests work without surprises.
+
+### 2. Run the installer
 
 ```bash
 git clone https://github.com/Norsotec/virtualmin-mail-mcp-norsotec.git
 cd virtualmin-mail-mcp-norsotec
-sudo ./install.sh --url https://mcp.example.com
+sudo ./install.sh --url https://mcp.example.com --install-deps
 ```
 
 The installer:
@@ -61,22 +71,63 @@ The installer:
    (`/etc/dovecot/conf.d/99-virtualmin-mail-mcp.conf`), checks the Dovecot
    config and reloads Dovecot,
 3. installs and starts the hardened systemd service (listens on 127.0.0.1:8765),
-4. adds a Fail2ban jail for the login page,
-5. installs the Webmin module **Servers → Mail MCP**.
+4. adds a Fail2ban jail for the login page (`--no-fail2ban` to skip),
+5. installs the Webmin module **Servers → Mail MCP** (`--no-webmin` to skip).
 
 Changed system files are backed up to `/root/virtualmin-mail-mcp-backup-*`.
+Check it with `vmmcp-admin check <any-mailbox-login>`; `imap_ok: True` means
+the service can reach Dovecot.
 
-Then:
+### 3. Publish it through Apache
 
-1. In Virtualmin create the connector host with a Let's Encrypt certificate and
-   add the directives from [`packaging/apache-proxy.conf.example`](packaging/apache-proxy.conf.example)
-   to its SSL virtual host. `apachectl configtest`, reload Apache.
-2. Webmin → Servers → **Mail MCP** → choose a mailbox → *Enable*. Save the MCP
-   password and add the authenticator secret to your authenticator app (on a
-   phone the link opens the app directly). They are shown only once.
-3. Claude → Settings → Connectors → *Add custom connector* →
-   `https://mcp.example.com/mcp`. Sign in with mailbox address, MCP password and
-   authenticator code.
+Create the connector host as a Virtualmin sub-server and get a certificate:
+
+```bash
+virtualmin create-domain --domain mcp.example.com --parent example.com --dir --web --ssl --logrotate
+virtualmin generate-letsencrypt-cert --domain mcp.example.com
+```
+
+Then add the directives from
+[`packaging/apache-proxy.conf.example`](packaging/apache-proxy.conf.example)
+to the `:443` virtual host in `/etc/apache2/sites-available/mcp.example.com.conf`.
+
+> **Important on Virtualmin:** its virtual hosts contain
+> `ProxyPass /.well-known !` for Let's Encrypt. Apache uses the first matching
+> `ProxyPass`, so the two `/.well-known/oauth-*` lines must be placed **above**
+> that line. Otherwise OAuth discovery returns 404 and Claude cannot connect.
+
+```bash
+apachectl configtest && systemctl reload apache2
+curl https://mcp.example.com/.well-known/oauth-authorization-server   # should print JSON
+```
+
+### 4. Give a mailbox AI access
+
+Webmin → **Servers → Mail MCP** → choose the mailbox and the send mode
+(*confirmation link + authenticator code* is recommended) → **Enable and create
+credentials**. The page shows, **only once**:
+
+- an **MCP password**: store it in your password manager. It is not the
+  mailbox password and is only used for this connector;
+- a **QR code**: scan it with any authenticator app (Microsoft Authenticator,
+  Google Authenticator, Aegis, 1Password, Bitwarden ...). If you type the
+  secret instead: it only contains A-Z and 2-7, so a "0" is always the letter O.
+
+### 5. Connect Claude
+
+Claude → **Settings → Connectors → Add custom connector**:
+
+- URL: `https://mcp.example.com/mcp`
+- OAuth client: *automatic registration (DCR)*
+
+Click **Connect**. Your own login page opens: mailbox address, MCP password and
+the current authenticator code, then **Allow**. The connector is now available
+in all your chats and projects. In the connector settings, set `request_send`
+to *always ask*.
+
+Try it: *"Show me the last five mails in my inbox."* Every access is listed in
+Webmin under **Audit log**, and **All AI connections** lets you cut off a
+connection at any time.
 
 ## Command line
 
@@ -121,7 +172,18 @@ einem frischen Authenticator-Code verschickt. Verwaltung im Webmin unter
 **Server → Mail-MCP**. Details zur Sicherheit: [SECURITY.md](SECURITY.md).
 
 Entwickelt von Thomas Norek (Inhaber von NORSOTEC) für den eigenen
-Mailserver und als Open Source veröffentlicht.
+Mailserver und als Open Source veröffentlicht. Wenn dir das Projekt hilft,
+freue ich mich über einen Stern oder eine kleine
+[Unterstützung über GitHub Sponsors](https://github.com/sponsors/Norsotec).
+
+## Support the project
+
+This project is free and stays free. If it saves you time or helps you run your
+server more safely, you are welcome to
+[sponsor me on GitHub](https://github.com/sponsors/Norsotec). It helps me keep
+the project maintained and up to date with new MCP and Virtualmin versions.
+A star on the repository or a short note about how you use it is just as
+appreciated.
 
 ## License
 
