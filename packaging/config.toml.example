@@ -1,0 +1,34 @@
+# /etc/virtualmin-mail-mcp/config.toml
+
+[server]
+# Public HTTPS address of the connector (Apache proxies it to listen_host:listen_port).
+# The MCP endpoint is <public_url>/mcp
+public_url = "https://mcp.example.com"
+listen_host = "127.0.0.1"
+listen_port = 8765
+# Only these redirect URIs may receive authorization codes (Claude's callbacks).
+allowed_redirect_uris = [
+  "https://claude.ai/api/mcp/auth_callback",
+  "https://claude.com/api/mcp/auth_callback",
+]
+access_token_ttl = 3600      # seconds
+refresh_idle_days = 90       # connection ends after this many days without use
+refresh_max_days = 365       # absolute maximum, then sign in again
+login_max_failures = 5       # per account within login_window
+login_window = 900           # seconds
+send_confirm_ttl = 1800      # seconds a send confirmation link stays valid
+
+[imap]
+host = "127.0.0.1"
+port = 143
+master_user = "vmmcp"
+master_separator = "*"
+master_password_file = "/etc/virtualmin-mail-mcp/master.secret"
+
+[smtp]
+host = "127.0.0.1"
+port = 25
+
+[paths]
+db = "/var/lib/virtualmin-mail-mcp/state.db"
+audit_log = "/var/log/virtualmin-mail-mcp/audit.log"

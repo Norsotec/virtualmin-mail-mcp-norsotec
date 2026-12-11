@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "virtualmin-mail-mcp-norsotec"
+version = "0.1.0"
+description = "Self-hosted MCP server that gives an AI assistant controlled access to Virtualmin/Dovecot mailboxes"
+license = "MIT"
+requires-python = ">=3.11"
+authors = [{ name = "NORSOTEC e.U." }]
+dependencies = [
+    "mcp>=2.3,<3",
+    "uvicorn>=0.30",
+    "starlette>=0.40",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=8", "httpx>=0.27"]
+
+[project.scripts]
+vmmcp-server = "vmmcp.server:main"
+vmmcp-admin = "vmmcp.admin:main"
+
+[tool.setuptools.packages.find]
+include = ["vmmcp*"]
+

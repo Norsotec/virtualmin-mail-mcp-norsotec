@@ -1,0 +1,11 @@
+[virtualmin-mail-mcp]
+enabled  = true
+port     = http,https
+filter   = virtualmin-mail-mcp
+logpath  = /var/log/virtualmin-mail-mcp/audit.log
+backend  = auto
+maxretry = 5
+findtime = 1h
+bantime  = 1h
+bantime.increment = true
+bantime.maxtime   = 1w

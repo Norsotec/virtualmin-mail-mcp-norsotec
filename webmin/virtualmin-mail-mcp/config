@@ -1,0 +1,2 @@
+admin_cmd=/opt/virtualmin-mail-mcp/venv/bin/vmmcp-admin
+service_name=virtualmin-mail-mcp

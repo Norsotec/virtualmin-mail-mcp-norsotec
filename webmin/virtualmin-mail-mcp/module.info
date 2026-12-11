@@ -1,0 +1,8 @@
+desc=Mail MCP (AI mailbox access)
+desc_de=Mail-MCP (KI-Postfachzugriff)
+longdesc=Give AI assistants such as Claude controlled, human-approved access to Virtualmin mailboxes over MCP.
+longdesc_de=KI-Assistenten wie Claude kontrollierten, vom Menschen freigegebenen Zugriff auf Virtualmin-Postfächer per MCP geben.
+category=servers
+version=0.1.0
+os_support=*-linux
+depends=virtual-server

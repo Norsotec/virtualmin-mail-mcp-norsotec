@@ -1,0 +1,20 @@
+# Add to the SSL (port 443) VirtualHost of the connector host, e.g. mcp.example.com.
+# In Virtualmin: create a virtual server (or alias) for the host, issue a Let's Encrypt
+# certificate, then Web Configuration -> Edit Directives, and paste:
+
+ProxyPreserveHost On
+ProxyRequests Off
+ProxyTimeout 300
+RequestHeader set X-Forwarded-Proto "https"
+# Only the connector paths are proxied; everything else stays with Apache.
+ProxyPass        /mcp      http://127.0.0.1:8765/mcp flushpackets=on
+ProxyPassReverse /mcp      http://127.0.0.1:8765/mcp
+ProxyPass        /.well-known/oauth-authorization-server http://127.0.0.1:8765/.well-known/oauth-authorization-server
+ProxyPass        /.well-known/oauth-protected-resource   http://127.0.0.1:8765/.well-known/oauth-protected-resource
+ProxyPass        /authorize http://127.0.0.1:8765/authorize
+ProxyPass        /token     http://127.0.0.1:8765/token
+ProxyPass        /register  http://127.0.0.1:8765/register
+ProxyPass        /revoke    http://127.0.0.1:8765/revoke
+ProxyPass        /login     http://127.0.0.1:8765/login
+ProxyPass        /confirm/  http://127.0.0.1:8765/confirm/
+ProxyPass        /healthz   http://127.0.0.1:8765/healthz

@@ -1,0 +1,44 @@
+[Unit]
+Description=Mail MCP server for Virtualmin mailboxes
+After=network-online.target dovecot.service postfix.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=vmmcp
+Group=vmmcp
+ExecStart=/opt/virtualmin-mail-mcp/venv/bin/vmmcp-server --config /etc/virtualmin-mail-mcp/config.toml
+Restart=always
+RestartSec=3
+
+# Hardening: the service only needs to talk to localhost IMAP/SMTP and write its own state.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=localhost
+ReadWritePaths=/var/lib/virtualmin-mail-mcp /var/log/virtualmin-mail-mcp
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
