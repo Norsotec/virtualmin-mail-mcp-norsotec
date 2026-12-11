@@ -3,7 +3,6 @@
 import base64
 import hashlib
 import json
-import re
 import secrets
 from contextlib import contextmanager
 from urllib.parse import parse_qs, urlparse
@@ -11,11 +10,10 @@ from urllib.parse import parse_qs, urlparse
 import pytest
 from starlette.testclient import TestClient
 
-from vmmcp import audit, server
+from vmmcp import admin, audit, server
 from vmmcp.config import Config
 from vmmcp.crypto import totp_now
 from vmmcp.store import Store
-from vmmcp import admin
 
 CLAUDE_CB = "https://claude.ai/api/mcp/auth_callback"
 
@@ -172,6 +170,7 @@ def test_pages_have_security_headers(env, capsys):
 def test_send_confirm_flow(env, capsys, monkeypatch):
     """confirm mode: link, wrong TOTP refused, changed draft refused, right TOTP sends once."""
     from email.message import EmailMessage
+
     from vmmcp import pages as pages_mod
     cfg, store, cfg_path = env
     cr = creds(cfg_path, capsys)
@@ -187,7 +186,7 @@ def test_send_confirm_flow(env, capsys, monkeypatch):
             return draft
         def send_draft(self, uid, frm):
             sent.append(uid)
-            return {"sent_to": ["bob@example.org"], "subject": "Hallo"}
+            return {"sent_to": ["bob@example.org"], "refused": [], "subject": "Hallo"}
 
     @contextmanager
     def fake(c, login):

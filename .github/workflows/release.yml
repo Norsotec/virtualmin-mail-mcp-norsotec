@@ -1,0 +1,35 @@
+name: Release
+
+# Push a tag like v0.2.0 to publish a GitHub release with:
+#  - virtualmin-mail-mcp.wbm.gz   (Webmin module, installable from URL)
+#  - virtualmin-mail-mcp-norsotec-<version>.tar.gz   (full source incl. installer)
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check that the tag matches the package version
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          grep -q "^version = \"$v\"" service/pyproject.toml
+          grep -q "^version=$v$" webmin/virtualmin-mail-mcp/module.info
+      - name: Build artifacts
+        run: |
+          mkdir dist
+          tar -C webmin -czf dist/virtualmin-mail-mcp.wbm.gz virtualmin-mail-mcp
+          git archive --format=tar.gz --prefix="virtualmin-mail-mcp-norsotec-${GITHUB_REF_NAME#v}/" \
+            -o "dist/virtualmin-mail-mcp-norsotec-${GITHUB_REF_NAME#v}.tar.gz" HEAD
+          (cd dist && sha256sum * > SHA256SUMS)
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes=$(awk "/^## \\[${GITHUB_REF_NAME#v}\\]/{f=1;next} /^## \\[/{f=0} f" CHANGELOG.md)
+          gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --notes "$notes"

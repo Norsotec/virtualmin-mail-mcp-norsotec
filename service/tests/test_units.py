@@ -1,6 +1,6 @@
 import time
 
-from vmmcp.crypto import hash_password, new_totp_secret, totp_now, verify_password, verify_totp, _hotp
+from vmmcp.crypto import _hotp, hash_password, new_totp_secret, totp_now, verify_password, verify_totp
 from vmmcp.mail import html_to_text, utf7_decode, utf7_encode
 
 

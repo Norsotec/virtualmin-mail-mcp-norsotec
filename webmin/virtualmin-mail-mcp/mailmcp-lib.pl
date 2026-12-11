@@ -1,11 +1,17 @@
 # mailmcp-lib.pl - helpers for the Mail MCP Webmin module.
-# All state lives in the Python service; this module only calls vmmcp-admin.
+#
+# Design: this module holds no state and no logic of its own. Every action is
+# a call to the `vmmcp-admin` command with --json, so the Webmin GUI and the
+# command line always behave identically, and all security-relevant code lives
+# in one place (the Python service).
 
 BEGIN { push(@INC, ".."); };
 use WebminCore;
 &init_config();
 
 # run_admin(arg, ...) -> (ok, decoded-json-or-error-text)
+# Every argument is shell-quoted with quotemeta, so values from the form can
+# never be interpreted by the shell.
 sub run_admin
 {
 my @args = @_;
@@ -20,6 +26,8 @@ return $@ ? (0, $out) : (1, $data);
 }
 
 # list_virtualmin_mailboxes() -> list of { user, email, dom }
+# All mail users of all Virtualmin domains that have a primary address.
+# Used to fill the "enable a mailbox" drop-down.
 sub list_virtualmin_mailboxes
 {
 my @rv;
@@ -43,7 +51,8 @@ $s =~ s/\s+//g;
 return $s || "unknown";
 }
 
-# check_login(login) - only allow names that exist as a Virtualmin mailbox
+# valid_login(login) - syntax check for login names coming from a form.
+# (Whether the mailbox exists is checked by vmmcp-admin.)
 sub valid_login
 {
 my ($login) = @_;

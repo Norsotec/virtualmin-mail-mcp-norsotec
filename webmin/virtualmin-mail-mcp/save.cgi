@@ -1,5 +1,11 @@
 #!/usr/bin/perl
-# Apply an action. Credentials are shown exactly once after enable/reset.
+# Apply an action from index.cgi, edit.cgi or grants.cgi.
+#
+# - Only POST is accepted; Webmin's own referer check protects against CSRF.
+# - Destructive actions (new credentials, remove) ask for confirmation first.
+# - After enable/reset the new credentials are shown exactly once. They are
+#   not stored anywhere in clear text, so this page is the only chance to
+#   copy them. On a phone, the authenticator link opens the app directly.
 
 require './mailmcp-lib.pl';
 &ReadParse();

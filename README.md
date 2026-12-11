@@ -1,5 +1,9 @@
 # virtualmin-mail-mcp-norsotec
 
+[![CI](https://github.com/Norsotec/virtualmin-mail-mcp-norsotec/actions/workflows/ci.yml/badge.svg)](https://github.com/Norsotec/virtualmin-mail-mcp-norsotec/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)
+
 Self-hosted [MCP](https://modelcontextprotocol.io) connector that gives an AI
 assistant such as Claude **controlled, human-approved access to mailboxes on a
 Virtualmin server** (Dovecot + Postfix), with a Webmin module to manage it.
@@ -31,7 +35,8 @@ Virtualmin server** (Dovecot + Postfix), with a Webmin module to manage it.
 - Unprivileged, sandboxed service; localhost-only Dovecot master user;
   Fail2ban jail; audit log without message contents.
 
-Full details and honest limits: [SECURITY.md](SECURITY.md).
+Full details and honest limits: [SECURITY.md](SECURITY.md). How the pieces fit
+together: [docs/architecture.md](docs/architecture.md).
 
 ## Requirements
 
@@ -93,14 +98,9 @@ sudo ./uninstall.sh            # keeps state and config
 sudo ./uninstall.sh --purge    # also removes state, config, logs and the service user
 ```
 
-## Development
+## Contributing
 
-```bash
-cd service
-python -m venv .venv && . .venv/bin/activate
-pip install -e ".[test]"
-pytest
-```
+See [CONTRIBUTING.md](CONTRIBUTING.md). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Deutsch (Kurzfassung)
 

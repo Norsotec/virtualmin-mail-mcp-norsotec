@@ -1,0 +1,34 @@
+name: Bug report
+description: Something does not work as described
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Security problems:** please do not open an issue. Use "Report a vulnerability" in the Security tab.
+        Please remove email addresses, domains and tokens from logs before pasting them.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+  - type: input
+    id: version
+    attributes:
+      label: Version (git tag or commit)
+  - type: input
+    id: system
+    attributes:
+      label: OS, Virtualmin, Dovecot and Python versions
+      placeholder: Ubuntu 24.04, Virtualmin 7.x, Dovecot 2.3.21, Python 3.12
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant log lines
+      description: "journalctl -u virtualmin-mail-mcp, /var/log/virtualmin-mail-mcp/audit.log (anonymised)"
+      render: text

@@ -1,5 +1,6 @@
 #!/usr/bin/perl
-# Main page: enabled mailboxes, enable a new one, service status.
+# Main page: service status, mailboxes with AI access, and a form to give
+# another Virtualmin mailbox access.
 
 require './mailmcp-lib.pl';
 &ReadParse();

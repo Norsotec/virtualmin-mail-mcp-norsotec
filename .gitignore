@@ -9,3 +9,4 @@ dist/
 *.db-wal
 *.db-shm
 *.secret
+.ruff_cache/
