@@ -98,6 +98,15 @@ sudo ./uninstall.sh            # keeps state and config
 sudo ./uninstall.sh --purge    # also removes state, config, logs and the service user
 ```
 
+## About
+
+Written and maintained by **Thomas Norek**. I run NORSOTEC, a small IT company
+in Austria, and host mail for customers on Virtualmin. I built this because I
+wanted an AI assistant to help with my own inbox without handing it the
+mailbox password or letting it send mail on its own. It runs in production on
+my own server, and I publish it in case it is useful to other Virtualmin
+admins. Issues and pull requests are welcome.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
@@ -111,6 +120,9 @@ standardmäßig aus; im Modus „Bestätigung“ wird jede Mail erst nach Freiga
 einem frischen Authenticator-Code verschickt. Verwaltung im Webmin unter
 **Server → Mail-MCP**. Details zur Sicherheit: [SECURITY.md](SECURITY.md).
 
+Entwickelt von Thomas Norek (Inhaber von NORSOTEC) für den eigenen
+Mailserver und als Open Source veröffentlicht.
+
 ## License
 
-MIT, © NORSOTEC e.U. See [LICENSE](LICENSE).
+MIT, © Thomas Norek. See [LICENSE](LICENSE).

@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Self-hosted MCP server that gives an AI assistant controlled access to Virtualmin/Dovecot mailboxes"
 license = "MIT"
 requires-python = ">=3.11"
-authors = [{ name = "NORSOTEC e.U." }]
+authors = [{ name = "Thomas Norek" }]
 dependencies = [
     "mcp>=2.3,<3",
     "uvicorn>=0.30",
