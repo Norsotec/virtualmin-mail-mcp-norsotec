@@ -13,6 +13,7 @@ dependencies = [
     "mcp>=2.3,<3",
     "uvicorn>=0.30",
     "starlette>=0.40",
+    "segno>=1.6",  # QR codes for authenticator setup (pure Python, no dependencies)
 ]
 
 [project.optional-dependencies]

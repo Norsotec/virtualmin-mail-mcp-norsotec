@@ -72,7 +72,15 @@ if (ref($res) eq 'HASH' && $res->{'password'}) {
 	print &ui_table_start($text{'cred_title'}, undef, 2);
 	print &ui_table_row($text{'col_email'}, "<tt>".&html_escape($res->{'email'})."</tt>");
 	print &ui_table_row($text{'cred_password'}, "<tt style='font-size:1.3em'>".&html_escape($res->{'password'})."</tt>");
-	print &ui_table_row($text{'cred_totp'}, "<tt>".&html_escape($res->{'totp_secret'})."</tt>");
+	if ($res->{'totp_qr_svg_base64'} =~ /^[A-Za-z0-9+\/=]+$/) {
+		# QR code rendered by vmmcp-admin; scan it with the authenticator app.
+		print &ui_table_row($text{'cred_qr'},
+			"<img alt='QR' style='background:#fff;padding:8px' src='data:image/svg+xml;base64,$res->{'totp_qr_svg_base64'}'>".
+			"<br><small>$text{'cred_qr_help'}</small>");
+		}
+	print &ui_table_row($text{'cred_totp'},
+		"<tt style='font-size:1.2em'>".&html_escape($res->{'totp_secret_grouped'} || $res->{'totp_secret'})."</tt>".
+		"<br><small>$text{'cred_totp_chars'}</small>");
 	print &ui_table_row($text{'cred_totp_link'},
 		"<a href='".&html_escape($res->{'totp_uri'})."'>$text{'cred_totp_open'}</a><br><small>$text{'cred_totp_help'}</small>");
 	print &ui_table_end();

@@ -136,6 +136,30 @@ def verify_totp(secret_b32: str | None, code: str, last_counter: int | None = No
     return None
 
 
+def totp_qr_svg(uri: str) -> str:
+    """Render an ``otpauth://`` URI as an SVG QR code, base64-encoded for a data: URL.
+
+    Scanning it is the easiest and least error-prone way to set up an
+    authenticator app - no typing of a 32-character secret.
+    """
+    import io
+
+    import segno
+
+    buf = io.BytesIO()
+    segno.make(uri, error="m").save(buf, kind="svg", scale=6, border=3, dark="#000", light="#fff")
+    return base64.b64encode(buf.getvalue()).decode()
+
+
+def format_secret(secret_b32: str) -> str:
+    """Group a base32 secret in blocks of four for typing (``ABCD EFGH ...``).
+
+    Base32 only uses A-Z and 2-7, so there is no 0, 1, 8 or 9: anything that
+    looks like a zero is the letter O.
+    """
+    return " ".join(secret_b32[i:i + 4] for i in range(0, len(secret_b32), 4))
+
+
 def totp_uri(secret_b32: str, account: str, issuer: str = "Mail MCP") -> str:
     """Build an ``otpauth://`` URI.
 

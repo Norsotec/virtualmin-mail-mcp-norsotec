@@ -37,3 +37,12 @@ def test_utf7_roundtrip():
 def test_html_to_text_keeps_links_drops_scripts():
     t = html_to_text("<p>Hallo <a href='https://x.example/a'>klick</a></p><script>evil()</script>")
     assert "https://x.example/a" in t and "evil" not in t
+
+
+def test_qr_and_secret_format():
+    import base64
+
+    from vmmcp.crypto import format_secret, totp_qr_svg
+    svg = base64.b64decode(totp_qr_svg("otpauth://totp/x?secret=ABCDEFGH"))
+    assert svg.lstrip().startswith(b"<?xml") or b"<svg" in svg
+    assert format_secret("ABCDEFGHIJ") == "ABCD EFGH IJ"

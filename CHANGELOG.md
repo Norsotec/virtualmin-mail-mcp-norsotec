@@ -6,6 +6,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- New credentials are shown with a QR code for the authenticator app, and the
+  secret is grouped in blocks of four with a hint that base32 has no 0 or 1.
+
 ### Fixed
 - Webmin module: the mailbox drop-down was empty because Virtualmin only fills
   in email addresses when virtual users are loaded.

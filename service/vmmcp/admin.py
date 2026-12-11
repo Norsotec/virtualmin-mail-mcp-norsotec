@@ -19,7 +19,7 @@ import time
 
 from . import audit
 from .config import Config, load_config
-from .crypto import generate_password, hash_password, new_totp_secret, totp_uri
+from .crypto import format_secret, generate_password, hash_password, new_totp_secret, totp_qr_svg, totp_uri
 from .store import Store
 
 SEND_MODES = ("off", "confirm", "direct")
@@ -55,12 +55,14 @@ def _new_credentials(store: Store, login: str, email: str, issuer_name: str) -> 
     password, secret = generate_password(), new_totp_secret()
     store.upsert_mailbox(login, email, pw_hash=hash_password(password), totp_secret=secret, totp_last=None)
     revoked = store.revoke_grants(login=login)
+    uri = totp_uri(secret, email, issuer_name)
     return {"login": login, "email": email, "password": password, "totp_secret": secret,
-            "totp_uri": totp_uri(secret, email, issuer_name), "revoked_grants": revoked}
+            "totp_secret_grouped": format_secret(secret), "totp_uri": uri,
+            "totp_qr_svg_base64": totp_qr_svg(uri), "revoked_grants": revoked}
 
 
 def _credentials_text(c: dict) -> str:
-    return (f"MCP password: {c['password']}\nTOTP secret:  {c['totp_secret']}\nTOTP URI:     {c['totp_uri']}\n"
+    return (f"MCP password: {c['password']}\nTOTP secret:  {c['totp_secret_grouped']}\nTOTP URI:     {c['totp_uri']}\n"
             "Store these now - they are not shown again.")
 
 
