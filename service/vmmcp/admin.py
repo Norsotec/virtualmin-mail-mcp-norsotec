@@ -108,11 +108,23 @@ def _parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("check", help="self-test: secret file permissions, IMAP login")
     p.add_argument("login", nargs="?")
+
+    sub.add_parser("apply-blocklists",
+                   help="(root, started by systemd) apply queued sender blocklist requests to user_prefs")
     return ap
 
 
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
+    if args.cmd == "apply-blocklists":
+        # Needs root to switch into the mailbox users. It never opens the
+        # database or the log as root (that happens in child processes that
+        # run as the service user), so no root-owned files appear in /var/lib.
+        from .blocklist import apply_queue
+        cfg = load_config(args.config)
+        handled = apply_queue(cfg, SERVICE_USER)
+        _print(args, {"handled": handled}, f"handled {handled} request(s)")
+        return 0
     _drop_privileges()
     os.umask(0o077)  # database and log files: owner only, like the service (UMask=0077)
     cfg = load_config(args.config)

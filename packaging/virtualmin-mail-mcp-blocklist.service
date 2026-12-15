@@ -1,0 +1,34 @@
+[Unit]
+Description=Apply Mail MCP sender blocklist requests to SpamAssassin user_prefs
+# Started by virtualmin-mail-mcp-blocklist.path. Runs as root only to switch
+# users: requests are read as vmmcp, user_prefs is written as the mailbox user
+# (see vmmcp/blocklist.py).
+
+[Service]
+Type=oneshot
+ExecStart=/opt/virtualmin-mail-mcp/venv/bin/vmmcp-admin --config /etc/virtualmin-mail-mcp/config.toml apply-blocklists
+
+# Only the capabilities needed to become another user; no network at all.
+CapabilityBoundingSet=CAP_SETUID CAP_SETGID
+NoNewPrivileges=yes
+ProtectSystem=strict
+# Mailbox home directories (Virtualmin default: /home/<domain>/homes/<user>).
+ReadWritePaths=/home /var/lib/virtualmin-mail-mcp
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+RestrictAddressFamilies=AF_UNIX
+UMask=0022

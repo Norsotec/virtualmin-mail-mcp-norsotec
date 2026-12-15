@@ -32,3 +32,12 @@ port = 25
 [paths]
 db = "/var/lib/virtualmin-mail-mcp/state.db"
 audit_log = "/var/log/virtualmin-mail-mcp/audit.log"
+
+[blocklist]
+# Lets the assistant put senders on the mailbox's SpamAssassin blocklist
+# (tools block_sender / unblock_sender / list_blocked_senders).
+enabled = true
+# Relative to the mailbox user's home directory.
+user_prefs = ".spamassassin/user_prefs"
+# "blocklist_from" for SpamAssassin 4.x, "blacklist_from" for 3.4.
+directive = "blocklist_from"

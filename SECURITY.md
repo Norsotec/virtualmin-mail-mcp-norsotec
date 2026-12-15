@@ -54,8 +54,25 @@ limits what such an attack can achieve:
     owner opens the link, sees recipients and full text, and enters a **fresh
     TOTP code**. If the draft is changed after the request, the link is void.
   - `direct`: sends immediately. Not recommended.
-- There is no forward tool and no permanent delete. "Delete" moves to Trash.
-- Write access (flags, move, trash, drafts) can be switched off per mailbox.
+- Replies and forwards exist only as **drafts** (`create_reply_draft`,
+  `create_forward_draft`). They leave the server only through `request_send`,
+  i.e. not at all in `off` mode and only after the owner's TOTP code in
+  `confirm` mode. The confirmation page lists every attachment, and the
+  draft's fingerprint covers attachments: swapping one voids the link.
+- There is no permanent delete, neither for mail nor for folders. "Delete"
+  moves to Trash. Folders can be created and renamed, but Inbox, Drafts, Sent,
+  Trash, Junk/spam and Archive cannot be renamed.
+- Attachments are treated as hostile files: size limits (25 MB per file, 50 MB
+  uncompressed for ZIP-based formats, 100 PDF pages), XML is parsed with
+  `defusedxml` (no DTDs or entities), nothing is executed or rendered.
+  Extracted text is wrapped in the same "untrusted data" markers as bodies.
+- The sender blocklist can only *add spam points* to a sender; it cannot
+  delete mail or redirect it. An injected "block my bank" would move that
+  bank's future mail to the spam folder, where the owner still finds it. The
+  mailbox's own domain and whole freemail domains cannot be blocked, and the
+  model has to name the sender explicitly.
+- Write access (flags, move, trash, folders, drafts, blocklist) can be switched
+  off per mailbox.
 - Every tool call is logged with mailbox, tool, folder and count, but never
   with subjects or content.
 
@@ -71,6 +88,26 @@ limits what such an attack can achieve:
 - The service only opens mailboxes an admin explicitly enabled.
 - Mail is sent through the local Postfix on 127.0.0.1:25 with the mailbox's own
   address as sender, so DKIM, SPF and spam checks apply as usual.
+
+### 5. The sender blocklist helper
+
+The blocklist needs to write into mailbox home directories, which the
+sandboxed service cannot do. A separate oneshot unit
+(`virtualmin-mail-mcp-blocklist.service`, started by a systemd path unit)
+does it with a narrow design:
+
+- It runs as root only to switch users. Requests are read in a child process
+  running as `vmmcp`; `user_prefs` is edited in a child process running as
+  the mailbox user. A symlink or crafted request therefore cannot make root
+  read or write anything.
+- It only accepts requests for mailboxes that are enabled (and have write
+  access) in the service's database, refuses accounts with a UID below 1000,
+  and only ever writes `blocklist_from` lines with strictly validated
+  patterns. No other SpamAssassin setting can be changed this way.
+- The unit has no network, only `CAP_SETUID`/`CAP_SETGID`, and may only write
+  under `/home` and the service's state directory.
+- The audit log records that the blocklist changed and how many entries, but
+  not which sender.
 
 ## Honest limits
 

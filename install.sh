@@ -45,6 +45,7 @@ id "$SVC_USER" >/dev/null 2>&1 || useradd --system --home-dir "$VAR" --shell /us
 install -d -m 0755 "$PREFIX"
 install -d -m 0750 -o root -g "$SVC_USER" "$ETC"
 install -d -m 0700 -o "$SVC_USER" -g "$SVC_USER" "$VAR"
+install -d -m 0700 -o "$SVC_USER" -g "$SVC_USER" "$VAR/blocklist-queue" "$VAR/blocklist"
 install -d -m 0750 -o "$SVC_USER" -g adm "$LOG"
 
 say "Python package"
@@ -88,9 +89,13 @@ if ! cmp -s "$SRC/packaging/dovecot-99-virtualmin-mail-mcp.conf" "$CONF"; then
 fi
 
 say "systemd service"
-install -m 0644 "$SRC/packaging/virtualmin-mail-mcp.service" /etc/systemd/system/virtualmin-mail-mcp.service
+for unit in virtualmin-mail-mcp.service virtualmin-mail-mcp-blocklist.service virtualmin-mail-mcp-blocklist.path; do
+  install -m 0644 "$SRC/packaging/$unit" "/etc/systemd/system/$unit"
+done
 systemctl daemon-reload
 systemctl enable --quiet virtualmin-mail-mcp
+# Sender blocklist helper: a path unit starts the oneshot root helper on demand.
+systemctl enable --quiet --now virtualmin-mail-mcp-blocklist.path
 systemctl restart virtualmin-mail-mcp
 sleep 2
 systemctl is-active --quiet virtualmin-mail-mcp || { journalctl -u virtualmin-mail-mcp -n 30 --no-pager; exit 1; }

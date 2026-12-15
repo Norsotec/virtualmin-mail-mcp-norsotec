@@ -4,8 +4,9 @@ set -euo pipefail
 PURGE=0; [ "${1:-}" = "--purge" ] && PURGE=1
 [ "$(id -u)" = 0 ] || { echo "run as root" >&2; exit 1; }
 
-systemctl disable --now virtualmin-mail-mcp 2>/dev/null || true
-rm -f /etc/systemd/system/virtualmin-mail-mcp.service /usr/local/sbin/vmmcp-admin
+systemctl disable --now virtualmin-mail-mcp virtualmin-mail-mcp-blocklist.path 2>/dev/null || true
+rm -f /etc/systemd/system/virtualmin-mail-mcp.service /etc/systemd/system/virtualmin-mail-mcp-blocklist.service \
+      /etc/systemd/system/virtualmin-mail-mcp-blocklist.path /usr/local/sbin/vmmcp-admin
 systemctl daemon-reload
 
 rm -f /etc/dovecot/conf.d/99-virtualmin-mail-mcp.conf /etc/dovecot/virtualmin-mail-mcp.passwd

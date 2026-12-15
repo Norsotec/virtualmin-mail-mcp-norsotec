@@ -24,8 +24,20 @@ pytest
 ```
 
 The tests run without Dovecot or Postfix: the mailbox layer is replaced by a
-small fake. For changes in `mail.py`, please also test against a real Dovecot
-(a throwaway Virtualmin VM works well) and say so in the pull request.
+small fake. For changes in `mail.py`, also run the integration tests against a
+real Dovecot. A throw-away instance on Debian/Ubuntu is enough
+(`apt install dovecot-imapd`); it needs a master user and a test mailbox whose
+content may be wiped:
+
+```bash
+# dovecot.conf essentials: auth_master_user_separator = *, a master passdb
+# (passwd-file, master = yes) and a passwd-file passdb/userdb for "alice"
+VMMCP_IT_IMAP=127.0.0.1:10143 VMMCP_IT_LOGIN=alice \
+VMMCP_IT_MASTER_FILE=/path/to/master.secret pytest tests/test_imap_integration.py
+```
+
+The blocklist helper test switches users and therefore needs root and an
+unprivileged test user: `sudo VMMCP_IT_MAIL_USER=alice pytest -k apply_queue`.
 
 ## Project layout
 
@@ -34,7 +46,9 @@ small fake. For changes in `mail.py`, please also test against a real Dovecot
 | `service/vmmcp/server.py` | MCP tools and HTTP app |
 | `service/vmmcp/auth.py` | OAuth authorization server |
 | `service/vmmcp/pages.py` | Sign-in and send-confirmation pages |
-| `service/vmmcp/mail.py` | IMAP/SMTP access |
+| `service/vmmcp/mail.py` | IMAP/SMTP access, drafts, replies, forwards, threads, folders, usage |
+| `service/vmmcp/attachments.py` | Finding attachments and extracting text safely |
+| `service/vmmcp/blocklist.py` | Sender blocklist: validation, queue and the root helper |
 | `service/vmmcp/store.py` | SQLite state |
 | `service/vmmcp/admin.py` | `vmmcp-admin` CLI |
 | `webmin/virtualmin-mail-mcp/` | Webmin module (thin GUI over `vmmcp-admin`) |

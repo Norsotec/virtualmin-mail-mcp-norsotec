@@ -10,6 +10,9 @@ my $status = &service_status();
 print &ui_table_start($text{'index_service'}, undef, 2);
 print &ui_table_row($text{'index_status'},
 	$status eq 'active' ? "<b>$text{'index_running'}</b>" : "<font color=red>".&html_escape($status)."</font>");
+my $bstatus = &service_status('virtualmin-mail-mcp-blocklist.path');
+print &ui_table_row($text{'index_blocklist'},
+	$bstatus eq 'active' ? "<b>$text{'index_running'}</b>" : "<font color=red>".&html_escape($bstatus)."</font>");
 my ($cok, $cfg) = &run_admin('show-config');
 if ($cok) {
 	print &ui_table_row($text{'index_url'}, "<tt>".&html_escape($cfg->{'public_url'})."/mcp</tt>");

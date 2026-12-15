@@ -46,9 +46,12 @@ foreach my $d (sort { $a->{'dom'} cmp $b->{'dom'} } &virtual_server::list_domain
 return @rv;
 }
 
+# service_status([unit]) - "active", "inactive", ... of the service (or another unit)
 sub service_status
 {
-my $s = &backquote_command("systemctl is-active ".quotemeta($config{'service_name'})." 2>/dev/null");
+my ($unit) = @_;
+$unit ||= $config{'service_name'};
+my $s = &backquote_command("systemctl is-active ".quotemeta($unit)." 2>/dev/null");
 $s =~ s/\s+//g;
 return $s || "unknown";
 }

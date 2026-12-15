@@ -17,11 +17,29 @@ Virtualmin server** (Dovecot + Postfix), with a Webmin module to manage it.
 | `list_folders` | List folders with special use (Drafts, Sent, Trash, Junk) | read |
 | `search_messages` | Search by text, sender, subject, date, unread, flagged | read |
 | `read_message` | Headers, text body (HTML converted, links visible), attachment list, spam/DKIM results | read |
+| `get_conversation` | Whole thread of a message across folders (incl. own replies in Sent) | read |
+| `get_attachment` | Read an attachment: PDF, Word, Excel, OpenDocument, text, CSV, attached emails as text; images as images | read |
+| `get_mailbox_usage` | Size per folder, quota and the largest messages | read |
 | `mark_messages` | Set or clear read and flagged | write |
 | `move_messages` | Move to another folder | write |
 | `trash_messages` | Move to Trash (no permanent delete) | write |
-| `create_draft` | Save a draft, optionally as a threaded reply | write |
+| `create_folder` / `rename_folder` | Create or rename folders (system folders protected, no delete) | write |
+| `create_draft` | Save a new draft | write |
+| `create_reply_draft` | Reply / reply-all as a draft with quote and thread headers | write |
+| `create_forward_draft` | Forward as a draft, attachments included | write |
+| `block_sender` / `unblock_sender` | Put a sender or domain on the mailbox's SpamAssassin blocklist (or take it off) | write |
+| `list_blocked_senders` | Show the blocklist | read |
 | `request_send` | Send a draft: off / after owner confirmation / direct | send mode |
+
+Replies and forwards are always drafts. Nothing leaves the server without
+`request_send`, and in the recommended `confirm` mode not without the owner's
+authenticator code.
+
+<p align="center">
+  <img src="docs/images/login.png" width="260" alt="Sign-in page">
+  <img src="docs/images/confirm.png" width="260" alt="Send confirmation page">
+  <img src="docs/images/login-dark.png" width="260" alt="Sign-in page in dark mode">
+</p>
 
 ## Security in short
 
@@ -129,6 +147,41 @@ Try it: *"Show me the last five mails in my inbox."* Every access is listed in
 Webmin under **Audit log**, and **All AI connections** lets you cut off a
 connection at any time.
 
+### 6. Sender blocklist (optional)
+
+`block_sender` writes `blocklist_from` lines into the mailbox user's
+SpamAssassin preferences (`~/.spamassassin/user_prefs`). Mail from those
+senders still arrives but is scored as spam, so your spam filter files it in
+the spam folder. The installer sets this up; you only need SpamAssassin with
+per-user preferences, which is the Virtualmin default.
+
+How it works: the sandboxed service cannot write into home directories, so it
+drops a request into `/var/lib/virtualmin-mail-mcp/blocklist-queue/`. The path
+unit `virtualmin-mail-mcp-blocklist.path` starts a short-lived root helper that
+reads the request as `vmmcp`, edits `user_prefs` **as the mailbox user**, and
+reports back. Entries added by the assistant live in a marked block; lines you
+wrote yourself are left alone (they are listed, and `unblock_sender` can remove
+them). The previous file is kept as `user_prefs.bak-vmmcp`.
+
+Settings (in `config.toml`, section `[blocklist]`): `enabled`, `user_prefs`
+(path relative to the home directory), `directive` (`blocklist_from` for
+SpamAssassin 4, `blacklist_from` for 3.4). If your mail homes are not under
+`/home`, add their location to `ReadWritePaths=` in
+`virtualmin-mail-mcp-blocklist.service`.
+
+Check it with `systemctl status virtualmin-mail-mcp-blocklist.path`.
+
+## Upgrade
+
+```bash
+cd virtualmin-mail-mcp-norsotec
+git pull
+sudo ./install.sh
+```
+
+Config, credentials and connections are kept; Claude stays connected. After an
+upgrade that adds tools, open a new chat so Claude loads the new tool list.
+
 ## Command line
 
 ```bash
@@ -140,6 +193,7 @@ vmmcp-admin grants [<login>]
 vmmcp-admin revoke --grant <id> | --login <login> | --all
 vmmcp-admin log --lines 100
 vmmcp-admin check <login>
+vmmcp-admin apply-blocklists      # normally started by systemd, see above
 ```
 
 ## Uninstall
@@ -168,7 +222,15 @@ Selbst gehosteter MCP-Connector für Virtualmin: KI-Assistenten wie Claude
 bekommen Zugriff auf ausgewählte Postfächer, aber **nur nach Bestätigung durch
 den Inhaber** (eigenes MCP-Passwort plus Authenticator-Code). Senden ist
 standardmäßig aus; im Modus „Bestätigung“ wird jede Mail erst nach Freigabe mit
-einem frischen Authenticator-Code verschickt. Verwaltung im Webmin unter
+einem frischen Authenticator-Code verschickt.
+
+Die KI kann Mails suchen, lesen und ordnen, ganze Konversationen über alle
+Ordner ansehen, Anhänge lesen (PDF, Word, Excel, OpenDocument, Bilder,
+angehängte Mails), Antworten und Weiterleitungen als Entwurf anlegen, Ordner
+anlegen und umbenennen, die Postfachgröße samt größter Mails anzeigen und
+Absender auf die SpamAssassin-Blockliste setzen. Gesendet wird immer nur über
+`request_send`. Die Anmelde- und Freigabeseiten sind fürs Handy gebaut
+(inklusive Dark Mode). Verwaltung im Webmin unter
 **Server → Mail-MCP**. Details zur Sicherheit: [SECURITY.md](SECURITY.md).
 
 Entwickelt von Thomas Norek (Inhaber von NORSOTEC) für den eigenen

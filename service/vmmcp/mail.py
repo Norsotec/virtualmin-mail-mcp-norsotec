@@ -27,6 +27,7 @@ from datetime import date, datetime
 from email.message import EmailMessage
 from html.parser import HTMLParser
 
+from . import attachments as att
 from .config import Config
 
 # Markers around every message body handed to the model. They make it obvious,
@@ -148,6 +149,72 @@ def _header(value: object) -> str:
     return str(value or "")
 
 
+def body_text(msg: EmailMessage) -> tuple[str, str]:
+    """Readable body of a message and where it came from ("text", "html-as-text" or "none")."""
+    part = msg.get_body(preferencelist=("plain", "html"))
+    if part is None:
+        return "", "none"
+    try:
+        content = part.get_content()
+    except (LookupError, ValueError):  # unknown charset or broken encoding
+        content = (part.get_payload(decode=True) or b"").decode("utf-8", errors="replace")
+    if part.get_content_type() == "text/html":
+        return html_to_text(content), "html-as-text"
+    return content, "text"
+
+
+def wrap_untrusted(text: str) -> str:
+    """Put the untrusted-data markers around third-party text."""
+    return f"{UNTRUSTED_START}\n{text}\n{UNTRUSTED_END}"
+
+
+def _message_ids(value: object) -> list[str]:
+    """All ``<...>`` message ids in a header such as References."""
+    return re.findall(r"<[^<>\s]+>", str(value or ""))
+
+
+def _or_terms(terms: list[list[str]]) -> list[str]:
+    """Combine IMAP search terms with OR (IMAP's OR is a binary prefix operator)."""
+    if len(terms) == 1:
+        return terms[0]
+    return ["OR", *terms[0], *_or_terms(terms[1:])]
+
+
+def _format_date(value: object, language: str) -> str:
+    """Date header -> short local form for quote and forward headers."""
+    try:
+        when = email.utils.parsedate_to_datetime(str(value))
+    except (TypeError, ValueError, IndexError):
+        return str(value or "")
+    return when.strftime("%d.%m.%Y %H:%M" if language == "de" else "%Y-%m-%d %H:%M")
+
+
+def _date_key(value: object) -> float:
+    try:
+        return email.utils.parsedate_to_datetime(str(value)).timestamp()
+    except (TypeError, ValueError, IndexError, OverflowError):
+        return 0.0
+
+
+# Subject prefixes of replies and forwards in common languages and mail clients.
+REPLY_PREFIX = re.compile(r"^\s*(re|aw|antw|sv|vs|r)\s*(\[\d+\])?\s*:", re.IGNORECASE)
+FORWARD_PREFIX = re.compile(r"^\s*(fwd?|wg|wtr|tr|vs|enc)\s*:", re.IGNORECASE)
+
+QUOTE_INTRO = {"de": "Am {date} schrieb {sender}:", "en": "On {date}, {sender} wrote:"}
+FORWARD_LABELS = {
+    "de": {"title": "---------- Weitergeleitete Nachricht ----------", "From": "Von", "Date": "Datum",
+           "Subject": "Betreff", "To": "An", "Cc": "Cc", "prefix": "WG: "},
+    "en": {"title": "---------- Forwarded message ----------", "From": "From", "Date": "Date",
+           "Subject": "Subject", "To": "To", "Cc": "Cc", "prefix": "Fwd: "},
+}
+
+# Folder names a model may not rename (lower case). Special-use folders are protected as well.
+PROTECTED_FOLDERS = {"inbox", "drafts", "sent", "trash", "junk", "spam", "archive", "entwürfe", "gesendet",
+                     "papierkorb", "gesendete elemente", "gelöschte elemente"}
+# Largest total size of attachments copied into a forward draft.
+MAX_FORWARD_BYTES = 25 * 1024 * 1024
+
+
 # --- Mailbox --------------------------------------------------------------------
 
 class Mailbox:
@@ -166,6 +233,7 @@ class Mailbox:
         self.login = login
         self.c: imaplib.IMAP4 | None = None
         self._special: dict[str, str] | None = None
+        self._sep: str | None = None  # folder hierarchy separator, learned from LIST
 
     # --- session ----------------------------------------------------------
     def __enter__(self) -> Mailbox:
@@ -219,6 +287,9 @@ class Mailbox:
             if name.startswith('"'):
                 name = name[1:-1].replace('\\"', '"').replace("\\\\", "\\")
             flags = m.group("flags").split()
+            sep = m.group("sep")
+            if sep != "NIL" and self._sep is None:
+                self._sep = sep[1:-1].replace("\\\\", "\\")
             special = next((f for f in flags if f in self.SPECIAL_USE), None)
             folders.append({"name": utf7_decode(name), "special_use": special,
                             "selectable": "\\Noselect" not in flags})
@@ -334,28 +405,15 @@ class Mailbox:
         """One message: headers, readable body, attachment list, spam/auth results.
 
         The plain-text part is preferred; HTML-only mail is converted to text.
-        Attachment *contents* are not returned, only name, type and size.
+        Attachment *contents* are not returned, only index, name, type and size;
+        ``get_attachment`` reads one of them.
         """
         self._select(folder, readonly=not mark_seen)
         msg = email.message_from_bytes(self.fetch_raw(folder, uid), policy=email.policy.default)
         max_chars = min(max_chars or self.cfg.max_body_chars, self.cfg.max_body_chars)
 
-        body, body_format = "", "none"
-        part = msg.get_body(preferencelist=("plain", "html"))
-        if part is not None:
-            try:
-                content = part.get_content()
-            except (LookupError, ValueError):  # unknown charset or broken encoding
-                content = (part.get_payload(decode=True) or b"").decode("utf-8", errors="replace")
-            if part.get_content_type() == "text/html":
-                body, body_format = html_to_text(content), "html-as-text"
-            else:
-                body, body_format = content, "text"
-
-        attachments = []
-        for att in msg.iter_attachments():
-            payload = att.get_payload(decode=True) or b""
-            attachments.append({"filename": att.get_filename(), "type": att.get_content_type(), "size": len(payload)})
+        body, body_format = body_text(msg)
+        attachments = att.describe(msg)
 
         if mark_seen:
             self.c.uid("STORE", str(uid), "+FLAGS", "(\\Seen)")
@@ -375,10 +433,209 @@ class Mailbox:
                 "authentication_results": [str(x)[:500] for x in auth_results[:3]],
             },
             "body_format": body_format,
-            "body": f"{UNTRUSTED_START}\n{body[:max_chars]}\n{UNTRUSTED_END}",
+            "body": wrap_untrusted(body[:max_chars]),
             "body_truncated": len(body) > max_chars,
             "attachments": attachments,
         }
+
+    # --- attachments ------------------------------------------------------
+    def get_attachment(self, folder: str, uid: int, index: int, max_chars: int | None = None) -> dict:
+        """Read one attachment. Text comes back in ``text``; images as bytes in ``image``."""
+        msg = self.load(folder, uid)
+        parts = att.find_attachments(msg)
+        if not 0 <= index < len(parts):
+            raise MailError(f"Message has {len(parts)} attachment(s); there is no index {index}")
+        part = parts[index]
+        name = att.attachment_name(part, index)
+        try:
+            kind, value = att.extract(part, name, html_to_text)
+        except att.AttachmentError as ex:
+            raise MailError(str(ex)) from ex
+        info = {"folder": folder, "uid": uid, "index": index, "filename": name,
+                "type": att.effective_type(part, name)}
+        if kind == "image":
+            info["image"] = value
+            return info
+        max_chars = min(max_chars or self.cfg.max_body_chars, self.cfg.max_body_chars)
+        text = str(value)
+        info["text"] = wrap_untrusted(text[:max_chars])
+        info["truncated"] = len(text) > max_chars
+        info["total_chars"] = len(text)
+        return info
+
+    # --- conversations ----------------------------------------------------
+    def conversation(self, folder: str, uid: int, folders: list[str] | None = None, include_bodies: bool = True,
+                     max_chars_per_message: int = 4000, limit: int = 30) -> dict:
+        """All messages of the thread a message belongs to, across folders, oldest first.
+
+        Threads are found through the Message-ID, In-Reply-To and References
+        headers (what every mail client uses). By default all folders except
+        Trash and Junk/spam are searched, so replies filed in Sent or in
+        customer folders show up as well. Copies of the same mail in several
+        folders are listed once.
+        """
+        base = self.load(folder, uid)
+        ids = list(dict.fromkeys(_message_ids(base.get("References")) + _message_ids(base.get("In-Reply-To"))
+                                 + _message_ids(base.get("Message-ID"))))[-25:]
+        all_folders = [f for f in self.list_folders() if f["selectable"]]
+        names = {f["name"] for f in all_folders}
+        if folders:
+            unknown = [f for f in folders if f not in names]
+            if unknown:
+                raise MailError(f"Unknown folder(s): {', '.join(unknown)}")
+            search_in = list(dict.fromkeys([folder, *folders]))
+        else:
+            skip = {self.special("\\Trash"), self.special("\\Junk")}
+            search_in = [f["name"] for f in all_folders
+                         if f["name"] not in skip and f["special_use"] not in ("\\Trash", "\\Junk")
+                         and f["name"].lower() not in ("spam", "junk")]
+            if folder not in search_in:
+                search_in.insert(0, folder)
+
+        found: list[tuple[str, int]] = [(folder, uid)]
+        if ids:
+            terms = [[ "HEADER", header, _quote(mid)] for mid in ids
+                     for header in ("Message-ID", "In-Reply-To", "References")]
+            criteria = _or_terms(terms)
+            for name in search_in:
+                try:
+                    self._select(name)
+                except MailError:
+                    continue
+                typ, data = self.c.uid("SEARCH", *criteria)
+                if typ != "OK":
+                    continue
+                found += [(name, int(u)) for u in (data[0] or b"").split() if (name, int(u)) != (folder, uid)]
+
+        messages, seen_ids = [], set()
+        for name, msg_uid in found[: limit * 2]:
+            msg = base if (name, msg_uid) == (folder, uid) else self.load(name, msg_uid)
+            key = _header(msg.get("Message-ID")).strip().lower() or f"{name}/{msg_uid}"
+            if key in seen_ids:
+                continue
+            seen_ids.add(key)
+            entry = {"folder": name, "uid": msg_uid, "date": _header(msg.get("Date")),
+                     "from": _header(msg.get("From")), "to": _header(msg.get("To")), "cc": _header(msg.get("Cc")),
+                     "subject": _header(msg.get("Subject")),
+                     "attachments": [a["filename"] for a in att.describe(msg)],
+                     "_sort": _date_key(msg.get("Date"))}
+            if include_bodies:
+                text, _ = body_text(msg)
+                entry["body"] = wrap_untrusted(text[:max_chars_per_message])
+                entry["body_truncated"] = len(text) > max_chars_per_message
+            messages.append(entry)
+        messages.sort(key=lambda m: m.pop("_sort"))
+        truncated = len(messages) > limit
+        messages = messages[-limit:]  # keep the newest when the thread is very long
+        return {"count": len(messages), "list_truncated": truncated, "searched_folders": len(search_in),
+                "messages": messages}
+
+    # --- folder management ------------------------------------------------
+    def _check_folder_name(self, name: str) -> str:
+        name = (name or "").strip()
+        sep = self._sep or "/"
+        if not name or len(name) > 200:
+            raise MailError("Folder name must be 1 to 200 characters long")
+        if any(ord(ch) < 0x20 or ch in "*%\\\"" for ch in name):
+            raise MailError("Folder name contains characters that are not allowed (* % \\ \" or control characters)")
+        if any(not seg.strip() for seg in name.split(sep)):
+            raise MailError(f"Empty folder level in {name!r} (the hierarchy separator here is {sep!r})")
+        return name
+
+    def create_folder(self, name: str) -> dict:
+        """Create (and subscribe) a folder. Use the hierarchy separator for sub-folders."""
+        existing = {f["name"].lower() for f in self.list_folders()}
+        name = self._check_folder_name(name)
+        if name.lower() in existing:
+            raise MailError(f"Folder {name!r} already exists")
+        wire = _quote(utf7_encode(name))
+        self._ok(*self.c.create(wire), f"create {name!r}")
+        self.c.subscribe(wire)
+        return {"created": name, "separator": self._sep}
+
+    def rename_folder(self, name: str, new_name: str) -> dict:
+        """Rename a folder (sub-folders move along). System folders cannot be renamed."""
+        folders = {f["name"]: f for f in self.list_folders()}
+        if name not in folders:
+            raise MailError(f"Folder {name!r} does not exist")
+        if folders[name]["special_use"] or name.lower() in PROTECTED_FOLDERS or name.upper() == "INBOX":
+            raise MailError(f"{name!r} is a system folder and cannot be renamed")
+        new_name = self._check_folder_name(new_name)
+        if new_name.lower() in {n.lower() for n in folders}:
+            raise MailError(f"Folder {new_name!r} already exists")
+        old_wire, new_wire = _quote(utf7_encode(name)), _quote(utf7_encode(new_name))
+        self._ok(*self.c.rename(old_wire, new_wire), f"rename {name!r}")
+        self.c.unsubscribe(old_wire)
+        self.c.subscribe(new_wire)
+        return {"renamed": name, "to": new_name}
+
+    # --- size and quota ---------------------------------------------------
+    def _quota(self) -> dict | None:
+        """Storage quota from the IMAP QUOTA extension, if the server reports one."""
+        if "QUOTA" not in self.c.capabilities:
+            return None
+        typ, data = self.c.getquotaroot("INBOX")
+        if typ != "OK" or not data or len(data) < 2:
+            return None
+        for line in data[1] or []:
+            text = line.decode(errors="replace") if isinstance(line, bytes) else str(line)
+            m = re.search(r"STORAGE (\d+) (\d+)", text)
+            if m:
+                used, limit = int(m.group(1)) * 1024, int(m.group(2)) * 1024
+                return {"used_bytes": used, "limit_bytes": limit,
+                        "used_percent": round(100 * used / limit, 1) if limit else None}
+        return None
+
+    def _folder_sizes(self, folder: str) -> list[tuple[int, int]]:
+        """(uid, size) of every message in a folder."""
+        self._select(folder)
+        typ, data = self.c.uid("FETCH", "1:*", "(RFC822.SIZE)")
+        if typ != "OK":
+            return []
+        out = []
+        for item in data:
+            raw = item[0] if isinstance(item, tuple) else item
+            if not isinstance(raw, bytes):
+                continue
+            m = re.search(rb"UID (\d+).*?RFC822\.SIZE (\d+)|RFC822\.SIZE (\d+).*?UID (\d+)", raw)
+            if m:
+                uid_v, size_v = (m.group(1), m.group(2)) if m.group(1) else (m.group(4), m.group(3))
+                out.append((int(uid_v), int(size_v)))
+        return out
+
+    def usage(self, largest: int = 10) -> dict:
+        """Mailbox size per folder, the quota (if any) and the largest messages."""
+        largest = max(0, min(largest, 50))
+        folders, candidates = [], []
+        for f in self.list_folders():
+            if not f["selectable"]:
+                continue
+            try:
+                sizes = self._folder_sizes(f["name"])
+            except MailError:
+                continue
+            total = sum(size for _, size in sizes)
+            folders.append({"folder": f["name"], "messages": len(sizes), "size_bytes": total,
+                            "size_mb": round(total / 1048576, 1)})
+            candidates += [(size, f["name"], uid) for uid, size in sizes]
+        folders.sort(key=lambda x: x["size_bytes"], reverse=True)
+        total = sum(f["size_bytes"] for f in folders)
+
+        biggest = []
+        top = sorted(candidates, reverse=True)[:largest]
+        by_folder: dict[str, list[int]] = {}
+        for _, name, uid in top:
+            by_folder.setdefault(name, []).append(uid)
+        for name, uids in by_folder.items():
+            self._select(name)
+            for summary in self._summaries(uids):
+                summary["folder"] = name
+                summary["size_mb"] = round((summary.get("size") or 0) / 1048576, 1)
+                biggest.append(summary)
+        biggest.sort(key=lambda x: x.get("size") or 0, reverse=True)
+        return {"total_bytes": total, "total_mb": round(total / 1048576, 1),
+                "total_messages": sum(f["messages"] for f in folders), "quota": self._quota(),
+                "folders": folders, "largest_messages": biggest}
 
     # --- change -----------------------------------------------------------
     def _uid_set(self, uids: list[int]) -> str:
@@ -423,13 +680,14 @@ class Mailbox:
         return int(m.group(1)) if m else None
 
     # --- drafts and sending -----------------------------------------------
-    def create_draft(self, from_addr: str, to: list[str], subject: str, body: str,
-                     cc: list[str] | None = None, reply_to_folder: str | None = None,
-                     reply_to_uid: int | None = None) -> dict:
-        """Save a plain-text draft. With ``reply_to_uid`` it is threaded as a reply.
+    def load(self, folder: str, uid: int) -> EmailMessage:
+        """Parse one message (read-only, the \\Seen flag is not touched)."""
+        self._select(folder)
+        return email.message_from_bytes(self.fetch_raw(folder, uid), policy=email.policy.default)
 
-        The sender is always the mailbox's own address; the model cannot choose it.
-        """
+    @staticmethod
+    def _new_message(from_addr: str, to: list[str], subject: str, cc: list[str] | None) -> EmailMessage:
+        """Headers every draft gets. The sender is always the mailbox's own address."""
         msg = EmailMessage()
         msg["From"] = from_addr
         msg["To"] = ", ".join(to)
@@ -438,19 +696,126 @@ class Mailbox:
         msg["Subject"] = subject
         msg["Date"] = email.utils.formatdate(localtime=True)
         msg["Message-ID"] = email.utils.make_msgid(domain=from_addr.split("@")[-1])
-        if reply_to_folder and reply_to_uid:
-            self._select(reply_to_folder)
-            original = email.message_from_bytes(self.fetch_raw(reply_to_folder, reply_to_uid),
-                                                policy=email.policy.default)
-            original_id = original.get("Message-ID")
-            if original_id:
-                # These two headers make mail clients show the draft in the same thread.
-                msg["In-Reply-To"] = original_id
-                msg["References"] = " ".join((original.get("References") or "").split() + [original_id])
-        msg.set_content(body)
+        return msg
+
+    @staticmethod
+    def _thread_onto(msg: EmailMessage, original: EmailMessage) -> None:
+        """Set In-Reply-To and References, so mail clients show the draft in the same thread."""
+        original_id = original.get("Message-ID")
+        if original_id:
+            msg["In-Reply-To"] = str(original_id)
+            msg["References"] = " ".join(_message_ids(original.get("References")) + [str(original_id).strip()])
+
+    def _save_draft(self, msg: EmailMessage) -> dict:
         drafts = self.special("\\Drafts")
         uid = self.append(drafts, msg.as_bytes(), "(\\Draft \\Seen)")
-        return {"folder": drafts, "uid": uid, "to": to, "cc": cc or [], "subject": subject}
+        files = [p.get_filename() for p in msg.iter_attachments()]
+        return {"folder": drafts, "uid": uid, "to": _header(msg.get("To")), "cc": _header(msg.get("Cc")),
+                "subject": _header(msg.get("Subject")), "attachments": files}
+
+    def create_draft(self, from_addr: str, to: list[str], subject: str, body: str,
+                     cc: list[str] | None = None, reply_to_folder: str | None = None,
+                     reply_to_uid: int | None = None) -> dict:
+        """Save a plain-text draft. With ``reply_to_uid`` it is threaded as a reply."""
+        msg = self._new_message(from_addr, to, subject, cc)
+        if reply_to_folder and reply_to_uid:
+            self._thread_onto(msg, self.load(reply_to_folder, reply_to_uid))
+        msg.set_content(body)
+        return self._save_draft(msg)
+
+    def _quote_block(self, original: EmailMessage, language: str) -> str:
+        text, _ = body_text(original)
+        text = text.strip()[: self.cfg.max_body_chars]
+        sender = email.utils.parseaddr(_header(original.get("From")))
+        intro = QUOTE_INTRO.get(language, QUOTE_INTRO["en"]).format(
+            date=_format_date(original.get("Date"), language), sender=sender[0] or sender[1])
+        quoted = "\n".join(("> " + line) if line else ">" for line in text.splitlines())
+        return f"{intro}\n{quoted}\n"
+
+    def create_reply_draft(self, from_addr: str, folder: str, uid: int, body: str, reply_all: bool = False,
+                           quote: bool = True, language: str = "en", extra_cc: list[str] | None = None) -> dict:
+        """Draft a reply to a message, with recipients, subject, threading and quote filled in.
+
+        Recipient rules (as in common mail clients): reply to Reply-To, else
+        From. When the original was sent by this mailbox (e.g. from Sent), the
+        reply goes to its original recipients. Reply-all adds the other To/Cc
+        addresses as Cc, without the mailbox itself and without duplicates.
+        """
+        original = self.load(folder, uid)
+        own = from_addr.lower()
+
+        def addresses(*headers: str) -> list[tuple[str, str]]:
+            values = [str(v) for h in headers for v in (original.get_all(h) or [])]
+            return [(n, a) for n, a in email.utils.getaddresses(values) if a and "@" in a]
+
+        from_original = addresses("From")
+        if from_original and from_original[0][1].lower() == own:
+            to = [x for x in addresses("To") if x[1].lower() != own]
+        else:
+            to = addresses("Reply-To") or from_original
+        if not to:
+            raise MailError("The original message has no usable sender address")
+        seen = {own} | {a.lower() for _, a in to}
+        cc: list[tuple[str, str]] = []
+        candidates = addresses("To", "Cc") if reply_all else []
+        candidates += [("", a) for a in extra_cc or []]
+        for name, addr in candidates:
+            if addr.lower() not in seen:
+                cc.append((name, addr))
+                seen.add(addr.lower())
+
+        subject = _header(original.get("Subject"))
+        if not REPLY_PREFIX.match(subject):
+            subject = "Re: " + subject
+        text = body.rstrip() + "\n"
+        if quote:
+            text += "\n" + self._quote_block(original, language)
+        msg = self._new_message(from_addr, [email.utils.formataddr(x) for x in to], subject,
+                                [email.utils.formataddr(x) for x in cc])
+        self._thread_onto(msg, original)
+        msg.set_content(text)
+        return self._save_draft(msg)
+
+    def create_forward_draft(self, from_addr: str, folder: str, uid: int, to: list[str], body: str,
+                             cc: list[str] | None = None, include_attachments: bool = True,
+                             language: str = "en") -> dict:
+        """Draft a forward: own text, the original's headers and text, and its attachments.
+
+        Nothing is sent. The draft goes through ``request_send`` like any other,
+        so in ``confirm`` mode the owner sees recipients and attachments first.
+        """
+        original = self.load(folder, uid)
+        labels = FORWARD_LABELS.get(language, FORWARD_LABELS["en"])
+        subject = _header(original.get("Subject"))
+        if not FORWARD_PREFIX.match(subject):
+            subject = labels["prefix"] + subject
+        head = [labels["title"]]
+        for key in ("From", "Date", "Subject", "To", "Cc"):
+            value = original.get(key)
+            if value:
+                shown = _format_date(value, language) if key == "Date" else _header(value)
+                head.append(f"{labels[key]}: {shown}")
+        original_text, _ = body_text(original)
+        text = body.rstrip() + "\n\n" + "\n".join(head) + "\n\n" + original_text.strip() + "\n"
+
+        msg = self._new_message(from_addr, to, subject, cc)
+        msg.set_content(text)
+        if include_attachments:
+            total = 0
+            for index, part in enumerate(att.find_attachments(original)):
+                data = att.attachment_bytes(part)
+                total += len(data)
+                if total > MAX_FORWARD_BYTES:
+                    raise MailError("Attachments are larger than 25 MB together - forward without "
+                                    "attachments (include_attachments=false) or ask the owner")
+                name = att.attachment_name(part, index)
+                if part.get_content_type() == "message/rfc822":
+                    msg.add_attachment(data, maintype="application", subtype="octet-stream",
+                                       filename=name if name.lower().endswith(".eml") else name + ".eml")
+                else:
+                    maintype, subtype = part.get_content_type().split("/", 1)
+                    msg.add_attachment(data, maintype=maintype, subtype=subtype, filename=name)
+        return self._save_draft(msg)
 
     def load_draft(self, uid: int) -> EmailMessage:
         """Load a message from the Drafts folder (sending only ever works from there)."""

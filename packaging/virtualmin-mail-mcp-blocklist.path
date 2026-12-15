@@ -1,0 +1,10 @@
+[Unit]
+Description=Watch for sender blocklist requests from the Mail MCP server
+
+[Path]
+# The service drops one JSON file per request here; the helper removes it.
+DirectoryNotEmpty=/var/lib/virtualmin-mail-mcp/blocklist-queue
+Unit=virtualmin-mail-mcp-blocklist.service
+
+[Install]
+WantedBy=paths.target

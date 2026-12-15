@@ -13,6 +13,9 @@ flowchart LR
     S --- L[/audit.log/]
     F[Fail2ban] -. reads .-> L
     W[Webmin module] -- vmmcp-admin --json --> DB
+    S -- "request file" --> Q[/blocklist-queue/]
+    Q -. "systemd path unit" .-> H[blocklist helper<br/>root, switches users]
+    H -- "as mailbox user" --> U[/~/.spamassassin/user_prefs/]
 ```
 
 - **Apache** terminates TLS and forwards only the connector paths.
@@ -23,6 +26,13 @@ flowchart LR
 - **Postfix** sends mail from the mailbox's own address; DKIM signing and all
   outgoing checks apply as for any other mail.
 - **Webmin module** and **`vmmcp-admin`** manage which mailboxes are enabled.
+- **Blocklist helper** (`virtualmin-mail-mcp-blocklist.path` + `.service`)
+  applies `block_sender`/`unblock_sender` requests to the mailbox user's
+  SpamAssassin `user_prefs`. It is only started when a request is queued and
+  exits right after. Details in [SECURITY.md](../SECURITY.md#5-the-sender-blocklist-helper).
+- **Attachments** are parsed in the service process (`attachments.py`): text
+  layers of PDFs via `pypdf`, Office/OpenDocument files by reading their XML
+  with `defusedxml`. Images are passed to the model as MCP image content.
 
 ## Connecting (OAuth)
 
@@ -73,4 +83,5 @@ sequenceDiagram
 | Access/refresh tokens | `state.db` | SHA-256 hash |
 | Dovecot master password | `/etc/virtualmin-mail-mcp/master.secret` | clear, `0640 root:vmmcp` |
 | Mail | Dovecot | never copied or cached by the service |
+| Blocklist requests/answers | `/var/lib/virtualmin-mail-mcp/blocklist*` | sender patterns, deleted after processing; last list per mailbox kept |
 | Audit log | `/var/log/virtualmin-mail-mcp/audit.log` | no subjects, bodies or correspondents |

@@ -85,6 +85,22 @@ class Config:
     db_path: str = "/var/lib/virtualmin-mail-mcp/state.db"
     audit_log: str = "/var/log/virtualmin-mail-mcp/audit.log"
 
+    # --- [blocklist] --------------------------------------------------------
+    #: Let the assistant put senders on the mailbox's SpamAssassin blocklist
+    #: (needs the systemd units virtualmin-mail-mcp-blocklist.path/.service).
+    blocklist_enabled: bool = True
+    #: Requests from the service to the root helper (watched by the path unit).
+    blocklist_queue_dir: str = "/var/lib/virtualmin-mail-mcp/blocklist-queue"
+    #: Answers and the current lists, written back by the helper.
+    blocklist_state_dir: str = "/var/lib/virtualmin-mail-mcp/blocklist"
+    #: SpamAssassin per-user preferences, relative to the mailbox user's home directory.
+    blocklist_user_prefs: str = ".spamassassin/user_prefs"
+    #: Directive written into user_prefs. "blocklist_from" needs SpamAssassin 4;
+    #: use "blacklist_from" for 3.4.
+    blocklist_directive: str = "blocklist_from"
+    #: The helper refuses to touch accounts with a lower UID (system users).
+    blocklist_min_uid: int = 1000
+
     def master_password(self) -> str:
         """Read the Dovecot master password from its file on every use.
 
@@ -114,6 +130,9 @@ _SECTIONS: dict[str, list[str] | dict[str, str]] = {
     },
     "smtp": {"host": "smtp_host", "port": "smtp_port"},
     "paths": {"db": "db_path", "audit_log": "audit_log"},
+    "blocklist": {"enabled": "blocklist_enabled", "queue_dir": "blocklist_queue_dir",
+                  "state_dir": "blocklist_state_dir", "user_prefs": "blocklist_user_prefs",
+                  "directive": "blocklist_directive", "min_uid": "blocklist_min_uid"},
 }
 
 
@@ -143,6 +162,10 @@ def load_config(path: str | None = None) -> Config:
             if toml_key in values:
                 setattr(cfg, attr, values[toml_key])
 
+    if cfg.blocklist_directive not in ("blocklist_from", "blacklist_from"):
+        raise ValueError("blocklist.directive must be blocklist_from or blacklist_from")
+    if cfg.blocklist_user_prefs.startswith("/") or ".." in Path(cfg.blocklist_user_prefs).parts:
+        raise ValueError("blocklist.user_prefs must be a path inside the home directory")
     if not cfg.public_url.startswith("https://") and not os.environ.get("VMMCP_ALLOW_HTTP"):
         raise ValueError("public_url must use https://")
     return cfg

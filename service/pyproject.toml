@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "virtualmin-mail-mcp-norsotec"
-version = "0.1.0"
+version = "0.2.0"
 description = "Self-hosted MCP server that gives an AI assistant controlled access to Virtualmin/Dovecot mailboxes"
 license = "MIT"
 requires-python = ">=3.11"
@@ -14,6 +14,8 @@ dependencies = [
     "uvicorn>=0.30",
     "starlette>=0.40",
     "segno>=1.6",  # QR codes for authenticator setup (pure Python, no dependencies)
+    "pypdf>=5.1",  # text from PDF attachments (pure Python)
+    "defusedxml>=0.7",  # safe XML parsing for DOCX/XLSX/ODF attachments
 ]
 
 [project.optional-dependencies]

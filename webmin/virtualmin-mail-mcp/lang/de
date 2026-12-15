@@ -2,6 +2,7 @@ index_title=Mail-MCP (KI-Postfachzugriff)
 index_return=Mail-MCP
 index_service=Dienst
 index_status=Status
+index_blocklist=Absender-Blocklisten-Helfer
 index_running=läuft
 index_url=Connector-URL
 index_redirects=Erlaubte KI-Clients (Redirect-URIs)
