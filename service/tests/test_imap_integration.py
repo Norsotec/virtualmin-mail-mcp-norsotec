@@ -135,21 +135,21 @@ def test_conversation(cfg):
 def test_folders(cfg):
     _wipe_and_fill(cfg)
     with open_mailbox(cfg, LOGIN) as box:
-        assert box.create_folder("Kunden/PV11 Energie")["created"] == "Kunden/PV11 Energie"
+        assert box.create_folder("Customers/Example Ltd")["created"] == "Customers/Example Ltd"
         names = {f["name"] for f in box.list_folders()}
-        assert {"Kunden", "Kunden/PV11 Energie"} <= names
+        assert {"Customers", "Customers/Example Ltd"} <= names
         with pytest.raises(MailError):
-            box.create_folder("Kunden/PV11 Energie")
+            box.create_folder("Customers/Example Ltd")
         box.create_folder("Ärger")
         assert box.rename_folder("Ärger", "Erledigt")["to"] == "Erledigt"
         for bad in ("INBOX", "Sent", "Trash"):
             with pytest.raises(MailError):
                 box.rename_folder(bad, "x")
-        for bad in ("", "a*b", "Kunden//x", "a%"):
+        for bad in ("", "a*b", "Customers//x", "a%"):
             with pytest.raises(MailError):
                 box.create_folder(bad)
         uid = _uid(box, "INBOX", "Angebote")
-        assert box.move("INBOX", [uid], "Kunden/PV11 Energie") == 1
+        assert box.move("INBOX", [uid], "Customers/Example Ltd") == 1
 
 
 def test_usage(cfg):

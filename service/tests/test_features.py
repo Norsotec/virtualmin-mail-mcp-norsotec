@@ -83,15 +83,15 @@ def test_unsupported_type():
 
 
 def test_patterns_for():
-    own = "office@norsotec.com"
+    own = "office@example.com"
     assert blocklist.patterns_for("Spam <Bad@Spam.example>", False, own) == ["bad@spam.example"]
     assert blocklist.patterns_for("spam.example", False, own) == ["*@spam.example", "*@*.spam.example"]
     assert blocklist.patterns_for("*@spam.example", False, own) == ["*@spam.example", "*@*.spam.example"]
     assert blocklist.patterns_for("x@mail.spam.example", True, own) == ["*@mail.spam.example", "*@*.mail.spam.example"]
     assert blocklist.patterns_for("bärbel.example", False, own) == ["*@xn--brbel-gra.example", "*@*.xn--brbel-gra.example"]
     assert blocklist.patterns_for("someone@gmail.com", False, own) == ["someone@gmail.com"]
-    for bad, whole in [("gmail.com", False), ("x@gmail.com", True), ("norsotec.com", False), (own, False),
-                       ("kollege@norsotec.com", False), ("com", False), ("a b@x.example", False),
+    for bad, whole in [("gmail.com", False), ("x@gmail.com", True), ("example.com", False), (own, False),
+                       ("colleague@example.com", False), ("com", False), ("a b@x.example", False),
                        ("evil.example\nrequired_score 0", False), ("x@-bad-.example", False), ("", False)]:
         with pytest.raises(blocklist.BlocklistError):
             blocklist.patterns_for(bad, whole, own)
@@ -103,21 +103,21 @@ def test_patterns_for():
 def test_edit_user_prefs(tmp_path):
     prefs = tmp_path / ".spamassassin" / "user_prefs"
     prefs.parent.mkdir()
-    prefs.write_text("required_score 5\nblocklist_from *@foodbevg.com *@*.foodbevg.com\nwhitelist_from *@good.example\n")
-    r = blocklist.edit_user_prefs(prefs, ["*@spam.example", "*@*.spam.example", "*@foodbevg.com"], [])
+    prefs.write_text("required_score 5\nblocklist_from *@oldspam.example *@*.oldspam.example\nwhitelist_from *@good.example\n")
+    r = blocklist.edit_user_prefs(prefs, ["*@spam.example", "*@*.spam.example", "*@oldspam.example"], [])
     text = prefs.read_text()
-    assert text.startswith("required_score 5\nblocklist_from *@foodbevg.com *@*.foodbevg.com\nwhitelist_from")
+    assert text.startswith("required_score 5\nblocklist_from *@oldspam.example *@*.oldspam.example\nwhitelist_from")
     assert f"{blocklist.BEGIN}\nblocklist_from *@spam.example\nblocklist_from *@*.spam.example\n{blocklist.END}\n" in text
-    assert text.count("foodbevg.com *@") == 1  # already there by hand, not added twice
+    assert text.count("oldspam.example *@") == 1  # already there by hand, not added twice
     assert {e["pattern"]: e["source"] for e in r["entries"]} == {
-        "*@foodbevg.com": "manual", "*@*.foodbevg.com": "manual",
+        "*@oldspam.example": "manual", "*@*.oldspam.example": "manual",
         "*@spam.example": "assistant", "*@*.spam.example": "assistant"}
     assert (prefs.parent / "user_prefs.bak-vmmcp").exists()
 
     # removing works for both sources; an emptied hand-written line disappears
-    r = blocklist.edit_user_prefs(prefs, [], ["*@foodbevg.com", "*@*.foodbevg.com", "*@spam.example"])
+    r = blocklist.edit_user_prefs(prefs, [], ["*@oldspam.example", "*@*.oldspam.example", "*@spam.example"])
     text = prefs.read_text()
-    assert "foodbevg" not in text and "whitelist_from *@good.example" in text and "required_score 5" in text
+    assert "oldspam" not in text and "whitelist_from *@good.example" in text and "required_score 5" in text
     assert [e["pattern"] for e in r["entries"]] == ["*@*.spam.example"]
     # idempotent: nothing changes the second time
     assert blocklist.edit_user_prefs(prefs, ["*@*.spam.example"], [])["changed"] is False
