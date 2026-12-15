@@ -414,6 +414,10 @@ def create_app(cfg: Config, store: Store | None = None) -> Starlette:
     return mcp.streamable_http_app(streamable_http_path="/mcp", transport_security=security, host=cfg.listen_host)
 
 
+# Seconds to let running requests finish on shutdown before open streams are closed.
+GRACEFUL_SHUTDOWN_SECONDS = 5
+
+
 def main() -> None:
     """Entry point of ``vmmcp-server`` (started by systemd)."""
     parser = argparse.ArgumentParser(description="Mail MCP server")
@@ -426,8 +430,11 @@ def main() -> None:
 
     # proxy_headers=False: the client IP is resolved in pages.client_ip(),
     # which only trusts X-Forwarded-For from configured proxies.
+    # timeout_graceful_shutdown: MCP clients keep long-lived streaming (SSE)
+    # connections open. Without a limit uvicorn waits for them forever on
+    # SIGTERM and systemd has to kill the process after its stop timeout.
     uvicorn.run(create_app(cfg), host=cfg.listen_host, port=cfg.listen_port, proxy_headers=False,
-                server_header=False, log_level="warning")
+                server_header=False, log_level="warning", timeout_graceful_shutdown=GRACEFUL_SHUTDOWN_SECONDS)
 
 
 if __name__ == "__main__":

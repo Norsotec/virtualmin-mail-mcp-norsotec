@@ -4,6 +4,14 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.2.1] - 2026-12-15
+
+### Fixed
+- Stopping or restarting the service no longer hangs. Open MCP streaming
+  connections kept uvicorn waiting until systemd killed it after 90 seconds;
+  now they are closed after 5 seconds (`timeout_graceful_shutdown`), and the
+  unit has `TimeoutStopSec=20` as a safety net.
+
 ## [0.2.0] - 2026-12-15
 
 ### Added

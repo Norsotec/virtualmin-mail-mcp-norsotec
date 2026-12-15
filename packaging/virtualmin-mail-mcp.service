@@ -10,6 +10,8 @@ Group=vmmcp
 ExecStart=/opt/virtualmin-mail-mcp/venv/bin/vmmcp-server --config /etc/virtualmin-mail-mcp/config.toml
 Restart=always
 RestartSec=3
+# The server closes open client streams after 5 s; this is only a safety net.
+TimeoutStopSec=20
 
 # Hardening: the service only needs to talk to localhost IMAP/SMTP and write its own state.
 NoNewPrivileges=yes

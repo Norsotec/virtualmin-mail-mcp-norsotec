@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "virtualmin-mail-mcp-norsotec"
-version = "0.2.0"
+version = "0.2.1"
 description = "Self-hosted MCP server that gives an AI assistant controlled access to Virtualmin/Dovecot mailboxes"
 license = "MIT"
 requires-python = ">=3.11"
