@@ -8,8 +8,6 @@ Self-hosted [MCP](https://modelcontextprotocol.io) connector that gives an AI
 assistant such as Claude **controlled, human-approved access to mailboxes on a
 Virtualmin server** (Dovecot + Postfix), with a Webmin module to manage it.
 
-*(Deutsche Kurzfassung weiter unten.)*
-
 ## What the AI can do
 
 | Tool | What it does | Needs |
@@ -215,28 +213,6 @@ admins. Issues and pull requests are welcome.
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
-
-## Deutsch (Kurzfassung)
-
-Selbst gehosteter MCP-Connector für Virtualmin: KI-Assistenten wie Claude
-bekommen Zugriff auf ausgewählte Postfächer, aber **nur nach Bestätigung durch
-den Inhaber** (eigenes MCP-Passwort plus Authenticator-Code). Senden ist
-standardmäßig aus; im Modus „Bestätigung“ wird jede Mail erst nach Freigabe mit
-einem frischen Authenticator-Code verschickt.
-
-Die KI kann Mails suchen, lesen und ordnen, ganze Konversationen über alle
-Ordner ansehen, Anhänge lesen (PDF, Word, Excel, OpenDocument, Bilder,
-angehängte Mails), Antworten und Weiterleitungen als Entwurf anlegen, Ordner
-anlegen und umbenennen, die Postfachgröße samt größter Mails anzeigen und
-Absender auf die SpamAssassin-Blockliste setzen. Gesendet wird immer nur über
-`request_send`. Die Anmelde- und Freigabeseiten sind fürs Handy gebaut
-(inklusive Dark Mode). Verwaltung im Webmin unter
-**Server → Mail-MCP**. Details zur Sicherheit: [SECURITY.md](SECURITY.md).
-
-Entwickelt von Thomas Norek (Inhaber von NORSOTEC) für den eigenen
-Mailserver und als Open Source veröffentlicht. Wenn dir das Projekt hilft,
-freue ich mich über einen Stern oder eine kleine
-[Unterstützung über GitHub Sponsors](https://github.com/sponsors/Norsotec).
 
 ## Support the project
 
